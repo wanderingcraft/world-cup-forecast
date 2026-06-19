@@ -1,0 +1,66 @@
+import pandas as pd
+import numpy as np
+from scipy.stats import poisson
+
+df = pd.read_csv("results.csv")
+
+# only uses matches from 2022 onwards (since recent form matters more than 1950s results)
+recent = df[df["date"] >= "2022-01-01"].copy()
+
+# league-wide avg goals per team per match 
+avg_goals = recent["home_score"].mean()
+
+team_stats = {}
+
+for team in set(recent["home_team"]).union(set(recent["away_team"])):
+    home_games = recent[recent["home_team"] == team]
+    away_games = recent[recent["away_team"] == team]
+
+    games_played = len(home_games) + len(away_games)
+    if games_played < 5:
+        continue
+    goals_scored = home_games["home_score"].sum() + away_games["away_score"].sum()
+    goals_conceded = home_games["away_score"].sum() + away_games["home_score"].sum()
+
+    # how many goals the team scores relative to avg. E.g. attack of 1.5 means they score 50% more than avg
+    attack = (goals_scored / games_played) / avg_goals
+    # how many goals the team concedes relative to avg. E.g. defense of 0.7 means they concede 30% less than avg
+    defense = (goals_conceded / games_played) / avg_goals
+
+    team_stats[team] = {"attack": attack, "defense": defense, }
+
+def predict_match(team1, team2, team_stats, avg_goals):
+    stats1 = team_stats[team1]
+    stats2 = team_stats[team2]
+
+    exp_goals_1 = stats1["attack"] * stats2["defense"] * avg_goals
+    exp_goals_2 = stats2["attack"] * stats1["defense"] * avg_goals
+
+    max_goals = 7
+    # builds a matrix of size 7x7 where each cell [i][j] represents the probability
+    # team1 scores i goals and team2 scores j goals.
+    prob_matrix = np.zeros((max_goals, max_goals))
+
+    for i in range(max_goals):
+        for j in range(max_goals):
+            # E.g. Argentina 2 Australia 1, probability of this scoreline occurring is the 
+            # independent events of each team scoring the goals against each other, multiplied by each other.
+            prob_matrix[i][j] = poisson.pmf(i, exp_goals_1) * poisson.pmf(j, exp_goals_2)
+
+    # sums cases of winning vs drawing vs losing to find P(win), P(draw), P(loss)
+
+    # lower triangle of the matrix (1 row below diagonal due to the -1), includes cases where team1 beats team2
+    Pwin = np.sum(np.tril(prob_matrix, -1))
+    
+    # diagonal of the matrix, includes cases where team1 ties with team2
+    Pdraw = np.sum(np.diag(prob_matrix))
+
+    # upper triangle of the matrix (1 row above diagonal due to the 1), includes cases where team2 beats team1
+    Ploss = np.sum(np.triu(prob_matrix, 1))
+
+    return exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss
+
+g1, g2, w, d, l = predict_match("Argentina", "France", team_stats, avg_goals)
+print(f"Argentina vs France")
+print(f"Expected goals: {g1: .2f} - {g2:.2f}")
+print(f"Win: {w:.1%}    Draw: {d:.1%}   Loss: {l:.1%}")
