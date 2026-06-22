@@ -1,5 +1,6 @@
 import pandas as pd
 
+# Updates the elo rating of the two teams depending on their respective performances
 def elo_update(r_home, r_away, home_score, away_score, k = 30):
 
     # Logistic function used to map current elos to win probabilities for each team

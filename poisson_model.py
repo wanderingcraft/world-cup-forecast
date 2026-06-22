@@ -60,7 +60,8 @@ def predict_match(team1, team2, team_stats, avg_goals):
 
     return exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss
 
-g1, g2, w, d, l = predict_match("Argentina", "France", team_stats, avg_goals)
-print(f"Argentina vs France")
-print(f"Expected goals: {g1: .2f} - {g2:.2f}")
-print(f"Win: {w:.1%}    Draw: {d:.1%}   Loss: {l:.1%}")
+if __name__ == "__main__":
+    g1, g2, w, d, l = predict_match("Brazil", "Australia", team_stats, avg_goals)
+    print(f"Brazil vs Australia")
+    print(f"Expected goals: {g1: .2f} - {g2:.2f}")
+    print(f"Win: {w:.1%}    Draw: {d:.1%}   Loss: {l:.1%}")
