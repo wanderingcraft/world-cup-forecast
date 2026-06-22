@@ -99,7 +99,7 @@ def simulate_tournament(groups):
     
     return round_teams[0]
 
-n = 1000
+n = 100000
 wins = {}
 
 for _ in range(n):

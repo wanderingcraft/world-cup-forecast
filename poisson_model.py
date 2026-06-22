@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 from scipy.stats import poisson
 
+match_cache = {}
+
 df = pd.read_csv("results.csv")
 
 # only uses matches from 2022 onwards (since recent form matters more than 1950s results)
@@ -30,6 +32,11 @@ for team in set(recent["home_team"]).union(set(recent["away_team"])):
     team_stats[team] = {"attack": attack, "defense": defense, }
 
 def predict_match(team1, team2, team_stats, avg_goals):
+
+    key = (team1, team2)
+    if key in match_cache:
+        return match_cache[key]
+    
     stats1 = team_stats[team1]
     stats2 = team_stats[team2]
 
@@ -58,7 +65,9 @@ def predict_match(team1, team2, team_stats, avg_goals):
     # upper triangle of the matrix (1 row above diagonal due to the 1), includes cases where team2 beats team1
     Ploss = np.sum(np.triu(prob_matrix, 1))
 
-    return exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss
+    result = (exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss)
+    match_cache[key] = result
+    return result
 
 if __name__ == "__main__":
     g1, g2, w, d, l = predict_match("Brazil", "Australia", team_stats, avg_goals)
