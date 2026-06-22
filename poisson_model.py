@@ -59,10 +59,11 @@ def predict_match(team1, team2, team_stats, avg_goals):
         elo_goals_1 = avg_goals * elo_scale
         elo_goals_2 = avg_goals / elo_scale
 
-        # blend 60% Poisson (playing style), 40% Elo (opponent-adjusted strength)
-        # used 60% Poisson as it provides richer information (scorelines)
-        exp_goals_1 = 0.5 * poisson_goals_1 + 0.5 * elo_goals_1
-        exp_goals_2 = 0.5 * poisson_goals_2 + 0.5 * elo_goals_2
+        # blend 40% Poisson (playing style), 60% Elo (opponent-adjusted strength)
+        # used 40% elo as it is opponent-adjusted over a big history
+        # tuned empirically using backtesting, finding that the 40/60 Poisson/Elo minimised the brier score
+        exp_goals_1 = 0.4 * poisson_goals_1 + 0.6 * elo_goals_1
+        exp_goals_2 = 0.4 * poisson_goals_2 + 0.6 * elo_goals_2
     else:
         exp_goals_1 = poisson_goals_1
         exp_goals_2 = poisson_goals_2
