@@ -10,7 +10,13 @@ df = pd.read_csv("results.csv")
 # only uses matches from 2022 onwards (since recent form matters more than 1950s results)
 recent = df[df["date"] >= "2022-01-01"].copy()
 
-# league-wide avg goals per team per match 
+# NOTE: tournament importance weighting was attempted but reverted.
+# Naive weighting (e.g. World Cup 5x, Friendly 1x) inflated stats for teams
+# that dominate weak opponents in competitive regional tournaments (e.g. New Zealand
+# in Oceania Nations Cup). 
+# TODO: If I decide to implement weighting, I also need to implement opponent-strength adjustments.
+
+# league-wide avg goals per team per match
 avg_goals = recent["home_score"].mean()
 
 team_stats = {}
@@ -22,15 +28,15 @@ for team in set(recent["home_team"]).union(set(recent["away_team"])):
     games_played = len(home_games) + len(away_games)
     if games_played < 5:
         continue
+
     goals_scored = home_games["home_score"].sum() + away_games["away_score"].sum()
     goals_conceded = home_games["away_score"].sum() + away_games["home_score"].sum()
 
-    # how many goals the team scores relative to avg. E.g. attack of 1.5 means they score 50% more than avg
     attack = (goals_scored / games_played) / avg_goals
-    # how many goals the team concedes relative to avg. E.g. defense of 0.7 means they concede 30% less than avg
     defense = (goals_conceded / games_played) / avg_goals
 
     team_stats[team] = {"attack": attack, "defense": defense, "games": games_played}
+
 
 def predict_match(team1, team2, team_stats, avg_goals):
 
@@ -41,8 +47,25 @@ def predict_match(team1, team2, team_stats, avg_goals):
     stats1 = team_stats[team1]
     stats2 = team_stats[team2]
 
-    exp_goals_1 = stats1["attack"] * stats2["defense"] * avg_goals
-    exp_goals_2 = stats2["attack"] * stats1["defense"] * avg_goals
+    # base expected goals from Poisson attack/defense stats
+    poisson_goals_1 = stats1["attack"] * stats2["defense"] * avg_goals
+    poisson_goals_2 = stats2["attack"] * stats1["defense"] * avg_goals
+
+    # Elo-derived expected goals: scale avg_goals by Elo strength ratio
+    # A 400-point Elo gap means the stronger team is ~10x better
+    if team1 in ratings and team2 in ratings:
+        elo_diff = ratings[team1] - ratings[team2]
+        elo_scale = 10 ** (elo_diff / 800)
+        elo_goals_1 = avg_goals * elo_scale
+        elo_goals_2 = avg_goals / elo_scale
+
+        # blend 60% Poisson (playing style), 40% Elo (opponent-adjusted strength)
+        # used 60% Poisson as it provides richer information (scorelines)
+        exp_goals_1 = 0.5 * poisson_goals_1 + 0.5 * elo_goals_1
+        exp_goals_2 = 0.5 * poisson_goals_2 + 0.5 * elo_goals_2
+    else:
+        exp_goals_1 = poisson_goals_1
+        exp_goals_2 = poisson_goals_2
 
     max_goals = 7
     # builds a matrix of size 7x7 where each cell [i][j] represents the probability
@@ -77,7 +100,7 @@ def predict_match(team1, team2, team_stats, avg_goals):
         # blends the poisson model with the elo rating model, whereby confidence
         # explains the confidence in the poisson model
         Pwin = confidence * Pwin + (1 - confidence) * elo_exp
-        Ploss = confidence * Ploss + (1 - confidence) * elo_exp
+        Ploss = confidence * Ploss + (1 - confidence) * (1 - elo_exp)
         Pdraw = 1 - Pwin - Ploss
 
     result = (exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss)
