@@ -85,7 +85,7 @@ def simulate_knockout(team1, team2):
 def simulate_tournament(groups):
     advancing = simulate_all_groups(groups)
 
-    # randomises the bracket seeding (may need to revise since FIFA has a fixed bracket structure,)
+    # randomises the bracket seeding (may need to revise since FIFA has a fixed bracket structure)
     random.shuffle(advancing)
 
     # halves the field each time

@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 from scipy.stats import poisson
+from elo import ratings
 
 match_cache = {}
 
@@ -29,7 +30,7 @@ for team in set(recent["home_team"]).union(set(recent["away_team"])):
     # how many goals the team concedes relative to avg. E.g. defense of 0.7 means they concede 30% less than avg
     defense = (goals_conceded / games_played) / avg_goals
 
-    team_stats[team] = {"attack": attack, "defense": defense, }
+    team_stats[team] = {"attack": attack, "defense": defense, "games": games_played}
 
 def predict_match(team1, team2, team_stats, avg_goals):
 
@@ -64,6 +65,20 @@ def predict_match(team1, team2, team_stats, avg_goals):
 
     # upper triangle of the matrix (1 row above diagonal due to the 1), includes cases where team2 beats team1
     Ploss = np.sum(np.triu(prob_matrix, 1))
+
+    # at 30+ games, use poisson model, else, use elo rating
+    confidence = min(stats1["games"], stats2["games"]) / 30
+    confidence = min(confidence, 1.0)
+
+    if team1 in ratings and team2 in ratings:
+        # logistic function used to map elos to win probabilities
+        elo_exp = 1 / (1 + 10 ** ((ratings[team2] - ratings[team1]) / 400))
+
+        # blends the poisson model with the elo rating model, whereby confidence
+        # explains the confidence in the poisson model
+        Pwin = confidence * Pwin + (1 - confidence) * elo_exp
+        Ploss = confidence * Ploss + (1 - confidence) * elo_exp
+        Pdraw = 1 - Pwin - Ploss
 
     result = (exp_goals_1, exp_goals_2, Pwin, Pdraw, Ploss)
     match_cache[key] = result

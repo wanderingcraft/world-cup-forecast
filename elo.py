@@ -39,9 +39,10 @@ for index, row in df.iterrows():
     ratings[home] = r_home_new
     ratings[away] = r_away_new
 
-sorted_ratings = sorted(ratings.items(), key=lambda x: x[1], reverse = True)
+if __name__ == "__main__":
+    sorted_ratings = sorted(ratings.items(), key=lambda x: x[1], reverse = True)
 
-for team, rating in sorted_ratings[:20]:
-    print(f"{team:25s} {rating:.0f}")
+    for team, rating in sorted_ratings[:20]:
+        print(f"{team:25s} {rating:.0f}")
 
 
